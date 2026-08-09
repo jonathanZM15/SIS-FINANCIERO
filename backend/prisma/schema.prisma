@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(uuid())
+  nombre          String
+  email           String   @unique
+  password_hash   String?
+  whatsapp_number String?
+  created_at      DateTime @default(now())
+
+  income_sources    IncomeSource[]
+  categories        Category[]
+  transaction_types TransactionType[]
+  transactions      Transaction[]
+  loans             Loan[]
+  savings_goals     SavingsGoal[]
+  reset_tokens      PasswordResetToken[]
+}
+
+model IncomeSource {
+  id         String   @id @default(uuid())
+  user_id    String
+  nombre     String
+  tipo       String   // 'fijo' | 'variable'
+  activo     Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  user         User          @relation(fields: [user_id], references: [id])
+  transactions Transaction[]
+}
+
+model Category {
+  id         String   @id @default(uuid())
+  user_id    String
+  nombre     String
+  tipo       String   // 'ingreso' | 'gasto' | 'prestamo'
+  color      String   @default("#6366f1")
+  icono      String   @default("📌")
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  user         User          @relation(fields: [user_id], references: [id])
+  transactions Transaction[]
+}
+
+model TransactionType {
+  id          String   @id @default(uuid())
+  user_id     String
+  nombre      String
+  tipo        String   @default("gasto") // 'ingreso' | 'gasto' | 'prestamo'
+  schema_json Json
+  is_default  Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  user         User          @relation(fields: [user_id], references: [id])
+  transactions Transaction[]
+}
+
+model Transaction {
+  id                  String   @id @default(uuid())
+  user_id             String
+  transaction_type_id String
+  income_source_id    String?
+  category_id         String?
+  loan_id             String?
+  savings_goal_id     String?
+  monto               Decimal
+  moneda              String   @default("USD")
+  fecha               DateTime
+  descripcion         String?
+  es_recurrente       Boolean  @default(false)
+  metadata            Json?
+  origen              String   // 'web' | 'whatsapp_texto' | etc.
+  evidencia_url       String?
+  estado              String   @default("CONFIRMADO")
+  created_at          DateTime @default(now())
+
+  user             User             @relation(fields: [user_id], references: [id])
+  transaction_type TransactionType  @relation(fields: [transaction_type_id], references: [id])
+  income_source    IncomeSource?    @relation(fields: [income_source_id], references: [id])
+  category         Category?        @relation(fields: [category_id], references: [id])
+  loan             Loan?            @relation(fields: [loan_id], references: [id])
+  savings_goal     SavingsGoal?     @relation(fields: [savings_goal_id], references: [id])
+}
+
+model Loan {
+  id                        String    @id @default(uuid())
+  user_id                   String
+  persona                   String
+  monto                     Decimal
+  monto_pagado              Decimal   @default(0)
+  direccion                 String    @default("dado") // 'dado' | 'recibido'
+  fecha_prestamo            DateTime
+  fecha_devolucion_esperada DateTime?
+  estado                    String    // 'pendiente' | 'pagado' | 'parcial'
+  notas                     String?
+  created_at                DateTime  @default(now())
+
+  user         User          @relation(fields: [user_id], references: [id])
+  transactions Transaction[]
+}
+
+model SavingsGoal {
+  id             String    @id @default(uuid())
+  user_id        String
+  nombre         String
+  monto_objetivo Decimal
+  monto_actual   Decimal   @default(0)
+  fecha_limite   DateTime?
+  estado         String    @default("activa")  // 'activa' | 'completada'
+  created_at     DateTime  @default(now())
+
+  user         User          @relation(fields: [user_id], references: [id])
+  transactions Transaction[]
+}
+
+model PasswordResetToken {
+  id         String   @id @default(uuid())
+  user_id    String
+  token      String   @unique
+  expires_at DateTime
+  used       Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
